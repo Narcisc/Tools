@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Parquet Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:        #0d0f14;
+  --surface:   #13161e;
+  --surface2:  #1a1e2a;
+  --border:    #252b3b;
+  --accent:    #4fffb0;
+  --accent2:   #3d8bff;
+  --accent3:   #ff5f87;
+  --text:      #e4e8f5;
+  --text2:     #7a849e;
+  --text3:     #4a5268;
+  --success:   #4fffb0;
+  --error:     #ff5f87;
+  --warning:   #ffb84f;
+  --mono:      'JetBrains Mono', monospace;
+  --sans:      'Syne', sans-serif;
+  --radius:    6px;
+  --tab-h:     42px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Header ── */
+header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 24px;
+  height: 52px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+.logo {
+  font-family: var(--sans);
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: -0.5px;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.logo span { color: var(--accent); }
+.logo-badge {
+  background: var(--accent);
+  color: var(--bg);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 3px;
+  letter-spacing: 1px;
+}
+.header-spacer { flex: 1; }
+.file-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 11px;
+  color: var(--text2);
+  max-width: 360px;
+  overflow: hidden;
+}
+.file-indicator .dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+  box-shadow: 0 0 8px var(--accent);
+}
+.file-indicator .fname {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+  font-weight: 500;
+}
+.file-indicator .fsize { color: var(--text3); flex-shrink: 0; }
+
+/* ── Tab bar ── */
+.tabs {
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+  height: var(--tab-h);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  gap: 2px;
+  flex-shrink: 0;
+}
+.tab {
+  padding: 0 16px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  color: var(--text3);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  border-bottom: 2px solid transparent;
+  transition: color .15s, border-color .15s;
+  user-select: none;
+}
+.tab:hover { color: var(--text2); }
+.tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.tab-icon { font-size: 14px; }
+
+/* ── Main layout ── */
+.main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ── Sidebar ── */
+.sidebar {
+  width: 260px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  overflow: hidden;
+}
+.sidebar-header {
+  padding: 12px 16px 8px;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--text3);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.path-bar {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 8px 12px;
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+}
+.path-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text2);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.btn-icon {
+  background: none;
+  border: none;
+  color: var(--text3);
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 3px;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color .15s, background .15s;
+}
+.btn-icon:hover { color: var(--text); background: var(--border); }
+
+.file-tree {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+.tree-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  cursor: pointer;
+  transition: background .1s;
+  user-select: none;
+}
+.tree-item:hover { background: var(--surface2); }
+.tree-item.selected { background: rgba(79,255,176,.08); color: var(--accent); }
+.tree-item.dir { color: var(--text2); }
+.tree-item.dir:hover { color: var(--text); }
+.tree-icon { font-size: 13px; flex-shrink: 0; }
+.tree-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.tree-size { font-size: 10px; color: var(--text3); flex-shrink: 0; }
+
+.breadcrumb {
+  padding: 4px 16px 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 10px;
+  color: var(--text3);
+  min-height: 24px;
+}
+.breadcrumb-part { cursor: pointer; color: var(--text2); }
+.breadcrumb-part:hover { color: var(--accent2); }
+.breadcrumb-sep { color: var(--text3); }
+
+/* ── Content area ── */
+.content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.panel { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+.panel.active { display: flex; }
+
+/* ── Viewer panel ── */
+.viewer-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.toolbar-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+}
+label.lbl {
+  font-size: 11px;
+  color: var(--text3);
+  white-space: nowrap;
+}
+input.inp, select.sel {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 5px 8px;
+  outline: none;
+  transition: border-color .15s;
+}
+input.inp:focus, select.sel:focus { border-color: var(--accent2); }
+input.inp.wide { width: 200px; }
+input.inp.narrow { width: 70px; }
+
+.btn {
+  padding: 5px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text2);
+  font-family: var(--mono);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all .15s;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.btn:hover { background: var(--border); color: var(--text); }
+.btn.primary {
+  background: var(--accent);
+  color: var(--bg);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.btn.primary:hover { opacity: .85; }
+.btn.danger {
+  background: transparent;
+  border-color: var(--error);
+  color: var(--error);
+}
+.btn.danger:hover { background: rgba(255,95,135,.1); }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+
+/* ── Schema panel (columns sidebar) ── */
+.viewer-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+.schema-sidebar {
+  width: 220px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  overflow: hidden;
+}
+.schema-header {
+  padding: 10px 14px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--text3);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.schema-list {
+  flex: 1;
+  overflow-y: auto;
+}
+.schema-col {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-bottom: 1px solid rgba(255,255,255,.02);
+  cursor: pointer;
+  transition: background .1s;
+}
+.schema-col:hover { background: var(--surface2); }
+.schema-col.hidden-col { opacity: .35; }
+.col-name { flex: 1; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.col-type { font-size: 10px; color: var(--text3); flex-shrink: 0; }
+.col-check { font-size: 11px; color: var(--accent); flex-shrink: 0; }
+.col-check.off { color: var(--text3); }
+.schema-stats {
+  padding: 8px 14px;
+  font-size: 10px;
+  color: var(--text3);
+  border-top: 1px solid var(--border);
+}
+
+/* ── Table ── */
+.table-area {
+  flex: 1;
+  overflow: auto;
+  position: relative;
+}
+.data-table {
+  border-collapse: collapse;
+  width: max-content;
+  min-width: 100%;
+  font-size: 12px;
+}
+.data-table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  border-bottom: 2px solid var(--border);
+  border-right: 1px solid var(--border);
+  padding: 8px 12px;
+  text-align: left;
+  color: var(--text2);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: color .15s;
+  z-index: 2;
+}
+.data-table th:hover { color: var(--accent); }
+.data-table th .sort-icon { color: var(--text3); font-size: 10px; margin-left: 4px; }
+.data-table th.sort-asc .sort-icon::after { content: '▲'; color: var(--accent); }
+.data-table th.sort-desc .sort-icon::after { content: '▼'; color: var(--accent); }
+.data-table th.sort-none .sort-icon::after { content: '⇅'; }
+.data-table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid rgba(255,255,255,.03);
+  border-right: 1px solid rgba(255,255,255,.02);
+  white-space: nowrap;
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text2);
+  vertical-align: top;
+}
+.data-table tr:hover td { background: rgba(255,255,255,.02); color: var(--text); }
+.data-table td.null-val { color: var(--text3); font-style: italic; }
+.data-table td.num-val { color: var(--accent2); font-variant-numeric: tabular-nums; }
+.data-table td.bool-val-true { color: var(--success); }
+.data-table td.bool-val-false { color: var(--error); }
+.row-num-col { color: var(--text3) !important; font-size: 11px !important; user-select: none; }
+
+/* ── Pagination ── */
+.pagination {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+  font-size: 12px;
+}
+.pagination .page-info { color: var(--text3); flex: 1; }
+.pagination .page-info strong { color: var(--text); }
+.page-btn {
+  padding: 4px 10px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text2);
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 11px;
+  transition: all .12s;
+}
+.page-btn:hover:not(:disabled) { border-color: var(--accent2); color: var(--accent2); }
+.page-btn:disabled { opacity: .3; cursor: not-allowed; }
+.page-jump { display: flex; align-items: center; gap: 6px; color: var(--text3); font-size: 11px; }
+.page-jump input { width: 52px; }
+
+/* ── Empty / loading states ── */
+.placeholder {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--text3);
+}
+.placeholder .icon { font-size: 42px; opacity: .3; }
+.placeholder h3 { font-family: var(--sans); font-size: 15px; color: var(--text2); }
+.placeholder p { font-size: 12px; text-align: center; max-width: 280px; line-height: 1.6; }
+.spinner {
+  width: 20px; height: 20px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  color: var(--text3);
+  font-size: 12px;
+}
+
+/* ── Stats panel ── */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  padding: 16px;
+  overflow-y: auto;
+}
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.stat-col-name {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stat-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+}
+.stat-label { color: var(--text3); }
+.stat-value { color: var(--accent2); font-variant-numeric: tabular-nums; }
+.stat-bar-bg {
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.stat-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent2), var(--accent));
+  border-radius: 2px;
+}
+
+/* ── SQL panel ── */
+.sql-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+  padding: 16px;
+  gap: 12px;
+}
+.sql-editor-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.sql-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text3);
+}
+.sql-editor-hint { font-size: 10px; color: var(--text3); }
+textarea.sql-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  padding: 12px 14px;
+  resize: vertical;
+  min-height: 100px;
+  line-height: 1.6;
+}
+.sql-result {
+  flex: 1;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.sql-error {
+  padding: 12px 16px;
+  color: var(--error);
+  font-size: 12px;
+  line-height: 1.6;
+  background: rgba(255,95,135,.05);
+  border: 1px solid rgba(255,95,135,.2);
+  border-radius: 8px;
+}
+
+/* ── Download panel ── */
+.download-panel {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 720px;
+}
+.dl-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.dl-section-header {
+  padding: 12px 16px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .5px;
+  color: var(--text2);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface2);
+  text-transform: uppercase;
+}
+.dl-form {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.dl-field label {
+  font-size: 11px;
+  color: var(--text3);
+  letter-spacing: .5px;
+}
+.dl-field input {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 7px 10px;
+  outline: none;
+  transition: border-color .15s;
+  width: 100%;
+}
+.dl-field input:focus { border-color: var(--accent2); }
+.dl-row { display: flex; gap: 12px; }
+.dl-row .dl-field { flex: 1; }
+.toggle-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.toggle {
+  position: relative;
+  width: 36px; height: 20px;
+  background: var(--border);
+  border-radius: 10px;
+  transition: background .2s;
+  flex-shrink: 0;
+}
+.toggle::after {
+  content: '';
+  position: absolute;
+  left: 3px; top: 3px;
+  width: 14px; height: 14px;
+  background: var(--text3);
+  border-radius: 50%;
+  transition: transform .2s, background .2s;
+}
+.toggle.on { background: rgba(79,255,176,.25); }
+.toggle.on::after { transform: translateX(16px); background: var(--accent); }
+.toggle-label { font-size: 12px; color: var(--text2); }
+
+.creds-section {
+  display: none;
+  padding: 14px 16px;
+  border-top: 1px solid var(--border);
+  background: rgba(61,139,255,.03);
+  flex-direction: column;
+  gap: 12px;
+}
+.creds-section.visible { display: flex; }
+
+.dl-log {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 16px;
+  max-height: 220px;
+  overflow-y: auto;
+  font-size: 11px;
+  line-height: 1.8;
+  color: var(--text3);
+}
+.dl-log .ok  { color: var(--success); }
+.dl-log .err { color: var(--error); }
+.dl-log .dl  { color: var(--accent2); }
+.dl-log .warn { color: var(--warning); }
+
+/* ── Toast ── */
+.toast-container {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 9999;
+}
+.toast {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 12px;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: slideIn .2s ease;
+  box-shadow: 0 8px 32px rgba(0,0,0,.5);
+  max-width: 320px;
+}
+.toast.success { border-color: var(--success); }
+.toast.error   { border-color: var(--error);   }
+@keyframes slideIn { from { transform: translateX(30px); opacity: 0; } }
+
+/* ── Scrollbars ── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+
+.err-msg { color: var(--error); font-size: 12px; padding: 12px 16px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⬡ <span>Parquet</span>Explorer <span class="logo-badge">v2</span></div>
+  <div class="header-spacer"></div>
+  <div class="file-indicator" id="fileIndicator" style="display:none">
+    <div class="dot"></div>
+    <span class="fname" id="indFname">—</span>
+    <span class="fsize" id="indFsize"></span>
+  </div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" data-panel="viewer" onclick="switchTab(this,'viewer')">
+    <span class="tab-icon">📊</span> Viewer
+  </div>
+  <div class="tab" data-panel="stats" onclick="switchTab(this,'stats')">
+    <span class="tab-icon">📈</span> Statistics
+  </div>
+  <div class="tab" data-panel="sql" onclick="switchTab(this,'sql')">
+    <span class="tab-icon">⌨</span> SQL
+  </div>
+  <div class="tab" data-panel="download" onclick="switchTab(this,'download')">
+    <span class="tab-icon">☁</span> Download
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- ── Sidebar ── -->
+  <div class="sidebar">
+    <div class="sidebar-header">📁 Files</div>
+    <div class="path-bar">
+      <input class="path-input" id="pathInput" type="text" value="" placeholder="Enter path…" onkeydown="if(event.key==='Enter')navigatePath()">
+      <button class="btn-icon" onclick="navigatePath()" title="Go">→</button>
+      <button class="btn-icon" onclick="goUp()" title="Up">↑</button>
+    </div>
+    <div class="breadcrumb" id="breadcrumb"></div>
+    <div class="file-tree" id="fileTree">
+      <div class="placeholder" style="margin-top:40px">
+        <div class="icon">🗂</div>
+        <p>Enter a path above to browse parquet files</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Content ── -->
+  <div class="content">
+
+    <!-- VIEWER -->
+    <div class="panel active" id="panel-viewer">
+      <div class="viewer-toolbar">
+        <div class="toolbar-group">
+          <label class="lbl">Rows</label>
+          <input class="inp narrow" id="limitInput" type="number" value="100" min="1" max="5000">
+        </div>
+        <div class="toolbar-sep"></div>
+        <div class="toolbar-group">
+          <label class="lbl">Search</label>
+          <input class="inp wide" id="searchInput" type="text" placeholder="Filter rows…" oninput="debounceSearch()">
+          <select class="sel" id="searchColSel" style="width:130px"><option value="">All columns</option></select>
+        </div>
+        <div class="toolbar-sep"></div>
+        <div class="toolbar-group">
+          <button class="btn primary" onclick="loadData(true)">⟳ Reload</button>
+          <button class="btn" onclick="exportCSV()">⬇ CSV</button>
+        </div>
+      </div>
+
+      <div class="viewer-body">
+        <!-- Schema sidebar -->
+        <div class="schema-sidebar" id="schemaSidebar" style="display:none">
+          <div class="schema-header">
+            Columns
+            <button class="btn-icon" title="Toggle all" onclick="toggleAllCols()">⊞</button>
+          </div>
+          <div class="schema-list" id="schemaList"></div>
+          <div class="schema-stats" id="schemaStats"></div>
+        </div>
+
+        <!-- Table area -->
+        <div class="table-area" id="tableArea">
+          <div class="placeholder">
+            <div class="icon">📂</div>
+            <h3>No file selected</h3>
+            <p>Pick a .parquet file from the sidebar to start exploring data</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="pagination" id="pagination" style="display:none">
+        <span class="page-info">
+          Rows <strong id="pgFrom">—</strong>–<strong id="pgTo">—</strong> of <strong id="pgTotal">—</strong>
+        </span>
+        <button class="page-btn" id="pgFirst" onclick="goPage('first')">«</button>
+        <button class="page-btn" id="pgPrev" onclick="goPage('prev')">‹</button>
+        <div class="page-jump">
+          Page <input class="inp" id="pgJump" type="number" min="1" style="width:52px" onkeydown="if(event.key==='Enter')jumpPage()"> of <span id="pgLast">—</span>
+        </div>
+        <button class="page-btn" id="pgNext" onclick="goPage('next')">›</button>
+        <button class="page-btn" id="pgEnd" onclick="goPage('last')">»</button>
+      </div>
+    </div>
+
+    <!-- STATS -->
+    <div class="panel" id="panel-stats">
+      <div class="viewer-toolbar">
+        <button class="btn primary" onclick="loadStats()">⟳ Compute Stats</button>
+        <span style="font-size:11px;color:var(--text3)">Numeric columns only · max 20</span>
+      </div>
+      <div class="stats-grid" id="statsGrid">
+        <div class="placeholder" style="margin:auto">
+          <div class="icon">📈</div>
+          <h3>No stats yet</h3>
+          <p>Select a file and click Compute Stats</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SQL -->
+    <div class="panel" id="panel-sql">
+      <div class="sql-panel">
+        <div class="sql-editor-wrap">
+          <div class="sql-editor-header">
+            <span>SQL Query</span>
+            <span class="sql-editor-hint">Table alias: <code>parquet_file</code></span>
+          </div>
+          <textarea class="sql-input" id="sqlInput" placeholder="SELECT * FROM parquet_file LIMIT 100" rows="5"></textarea>
+          <div style="padding:8px 14px;border-top:1px solid var(--border);display:flex;gap:8px">
+            <button class="btn primary" onclick="runSQL()">▶ Run</button>
+            <button class="btn" onclick="document.getElementById('sqlInput').value=''">Clear</button>
+          </div>
+        </div>
+        <div class="sql-result" id="sqlResult">
+          <div class="placeholder">
+            <div class="icon">⌨</div>
+            <p>Write a SELECT query above and click Run<br>Use <code style="color:var(--accent2)">parquet_file</code> as table name</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DOWNLOAD -->
+    <div class="panel" id="panel-download">
+      <div class="download-panel">
+        <div class="dl-section">
+          <div class="dl-section-header">☁ S3 / Object Storage</div>
+          <div class="dl-form">
+            <div class="dl-row">
+              <div class="dl-field">
+                <label>Bucket Name *</label>
+                <input id="dlBucket" type="text" placeholder="my-bucket" value="public-data-shareable">
+              </div>
+              <div class="dl-field">
+                <label>Prefix (folder)</label>
+                <input id="dlPrefix" type="text" placeholder="v2/people/" value="v2/people/">
+              </div>
+            </div>
+            <div class="dl-field">
+              <label>Local Download Directory *</label>
+              <input id="dlDir" type="text" placeholder="/path/to/output" value="./">
+            </div>
+            <div class="toggle-wrap" onclick="toggleAnon()">
+              <div class="toggle on" id="anonToggle"></div>
+              <span class="toggle-label" id="anonLabel">Anonymous access (public bucket)</span>
+            </div>
+            <div class="creds-section" id="credsSection">
+              <div class="dl-row">
+                <div class="dl-field">
+                  <label>AWS Access Key ID</label>
+                  <input id="dlKeyId" type="text" placeholder="AKIA…" autocomplete="off">
+                </div>
+                <div class="dl-field">
+                  <label>AWS Secret Access Key</label>
+                  <input id="dlSecret" type="password" placeholder="••••••••" autocomplete="off">
+                </div>
+              </div>
+              <div class="dl-row">
+                <div class="dl-field">
+                  <label>Region</label>
+                  <input id="dlRegion" type="text" placeholder="us-east-1" value="us-east-1">
+                </div>
+                <div class="dl-field">
+                  <label>Custom Endpoint URL (optional)</label>
+                  <input id="dlEndpoint" type="text" placeholder="https://s3.example.com">
+                </div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <button class="btn primary" id="dlStartBtn" onclick="startDownload()">⬇ Start Download</button>
+              <button class="btn danger" id="dlCancelBtn" onclick="cancelDownload()" style="display:none">✕ Cancel</button>
+              <div class="spinner" id="dlSpinner" style="display:none"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dl-section" id="dlLogSection" style="display:none">
+          <div class="dl-section-header" style="display:flex;justify-content:space-between">
+            <span>Download Log</span>
+            <button class="btn-icon" onclick="clearLog()" style="font-size:11px">Clear</button>
+          </div>
+          <div class="dl-log" id="dlLog"></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ─── State ────────────────────────────────────────────────────────────────────
+let state = {
+  currentFile: null,
+  currentFileSize: null,
+  currentPath: '',
+  columns: [],
+  hiddenCols: new Set(),
+  totalRows: 0,
+  offset: 0,
+  limit: 100,
+  sortCol: '',
+  sortDir: 'ASC',
+  searchVal: '',
+  searchCol: '',
+};
+let debounceTimer = null;
+let dlPollInterval = null;
+let dlLogOffset = 0;
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  const home = navigator.platform.includes('Win') ? 'C:\\Users' : (location.hostname === '127.0.0.1' ? '' : '~');
+  document.getElementById('pathInput').value = home;
+  navigatePath();
+});
+
+// ─── Tabs ─────────────────────────────────────────────────────────────────────
+function switchTab(el, name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('panel-' + name).classList.add('active');
+}
+
+// ─── File browser ─────────────────────────────────────────────────────────────
+function navigatePath() {
+  const p = document.getElementById('pathInput').value.trim();
+  if (!p) return;
+  browse(p);
+}
+
+function goUp() {
+  const p = state.currentPath;
+  if (!p) return;
+  // Works for both Unix and Windows paths
+  const sep = p.includes('\\') ? '\\' : '/';
+  const parts = p.split(sep).filter(Boolean);
+  if (parts.length === 0) return;
+  parts.pop();
+  const parent = (p.startsWith('/') ? '/' : '') + parts.join(sep);
+  document.getElementById('pathInput').value = parent || sep;
+  browse(parent || sep);
+}
+
+async function browse(path) {
+  const tree = document.getElementById('fileTree');
+  tree.innerHTML = '<div class="loading-row"><div class="spinner"></div> Loading…</div>';
+  try {
+    const res = await fetch('/api/browse?path=' + encodeURIComponent(path));
+    const d = await res.json();
+    if (d.error) { tree.innerHTML = `<div class="err-msg">⚠ ${d.error}</div>`; return; }
+    state.currentPath = d.path;
+    document.getElementById('pathInput').value = d.path;
+    renderBreadcrumb(d.path);
+    renderTree(d);
+  } catch(e) {
+    tree.innerHTML = `<div class="err-msg">⚠ ${e.message}</div>`;
+  }
+}
+
+function renderBreadcrumb(path) {
+  const sep = path.includes('\\') ? '\\' : '/';
+  const parts = path.split(sep).filter(Boolean);
+  const bc = document.getElementById('breadcrumb');
+  bc.innerHTML = '';
+  const root = path.startsWith('/') ? '/' : '';
+  let cumul = root;
+  if (root) {
+    const s = document.createElement('span');
+    s.className = 'breadcrumb-part';
+    s.textContent = '/';
+    s.onclick = () => { document.getElementById('pathInput').value = '/'; browse('/'); };
+    bc.appendChild(s);
+  }
+  parts.forEach((p, i) => {
+    cumul = cumul ? (cumul.endsWith(sep) ? cumul + p : cumul + sep + p) : p;
+    const c = cumul;
+    if (i > 0) { const sep2 = document.createElement('span'); sep2.className = 'breadcrumb-sep'; sep2.textContent = ' › '; bc.appendChild(sep2); }
+    const s = document.createElement('span');
+    s.className = 'breadcrumb-part';
+    s.textContent = p;
+    s.onclick = () => { document.getElementById('pathInput').value = c; browse(c); };
+    bc.appendChild(s);
+  });
+}
+
+function renderTree(d) {
+  const tree = document.getElementById('fileTree');
+  tree.innerHTML = '';
+  if (d.dirs.length === 0 && d.files.length === 0) {
+    tree.innerHTML = '<div class="err-msg" style="color:var(--text3);padding:20px 16px">No directories or .parquet files here</div>';
+    return;
+  }
+  d.dirs.forEach(name => {
+    const item = document.createElement('div');
+    item.className = 'tree-item dir';
+    item.innerHTML = `<span class="tree-icon">📁</span><span class="tree-name">${name}</span>`;
+    const fullPath = joinPath(d.path, name);
+    item.onclick = () => { document.getElementById('pathInput').value = fullPath; browse(fullPath); };
+    tree.appendChild(item);
+  });
+  d.files.forEach(f => {
+    const item = document.createElement('div');
+    item.className = 'tree-item' + (state.currentFile === f.path ? ' selected' : '');
+    item.innerHTML = `<span class="tree-icon">📄</span><span class="tree-name">${f.name}</span><span class="tree-size">${f.size_human}</span>`;
+    item.onclick = () => selectFile(f, item);
+    tree.appendChild(item);
+  });
+}
+
+function joinPath(base, name) {
+  const sep = base.includes('\\') ? '\\' : '/';
+  return base.endsWith(sep) ? base + name : base + sep + name;
+}
+
+async function selectFile(f, el) {
+  document.querySelectorAll('.tree-item.selected').forEach(i => i.classList.remove('selected'));
+  el.classList.add('selected');
+  state.currentFile = f.path;
+  state.currentFileSize = f.size_human;
+  state.offset = 0;
+  state.sortCol = '';
+  state.sortDir = 'ASC';
+  state.searchVal = '';
+  state.searchCol = '';
+  state.hiddenCols = new Set();
+  document.getElementById('searchInput').value = '';
+  document.getElementById('fileIndicator').style.display = 'flex';
+  document.getElementById('indFname').textContent = f.name;
+  document.getElementById('indFsize').textContent = f.size_human;
+  await loadSchema();
+  loadData(true);
+}
+
+// ─── Schema ───────────────────────────────────────────────────────────────────
+async function loadSchema() {
+  if (!state.currentFile) return;
+  const res = await fetch('/api/schema?file=' + encodeURIComponent(state.currentFile));
+  const d = await res.json();
+  if (d.error) { toast(d.error, 'error'); return; }
+  state.columns = d.columns;
+  state.totalRows = d.total_rows;
+  renderSchema(d.columns);
+  // Populate search col dropdown
+  const sel = document.getElementById('searchColSel');
+  sel.innerHTML = '<option value="">All columns</option>';
+  d.columns.forEach(c => {
+    const o = document.createElement('option');
+    o.value = c.name; o.textContent = c.name;
+    sel.appendChild(o);
+  });
+  document.getElementById('schemaStats').textContent =
+    `${d.columns.length} columns · ${fmtNum(d.total_rows)} rows`;
+  document.getElementById('schemaSidebar').style.display = 'flex';
+  // Populate SQL textarea hint
+  const sqlTA = document.getElementById('sqlInput');
+  if (!sqlTA.value.trim())
+    sqlTA.value = `SELECT *\nFROM parquet_file\nLIMIT 100`;
+}
+
+function renderSchema(columns) {
+  const list = document.getElementById('schemaList');
+  list.innerHTML = '';
+  columns.forEach(c => {
+    const row = document.createElement('div');
+    row.className = 'schema-col' + (state.hiddenCols.has(c.name) ? ' hidden-col' : '');
+    row.id = 'sc-' + CSS.escape(c.name);
+    row.innerHTML = `
+      <span class="col-check ${state.hiddenCols.has(c.name) ? 'off' : ''}" id="ck-${CSS.escape(c.name)}">✓</span>
+      <span class="col-name" title="${c.name}">${c.name}</span>
+      <span class="col-type">${c.type}</span>`;
+    row.onclick = () => toggleCol(c.name);
+    list.appendChild(row);
+  });
+}
+
+function toggleCol(name) {
+  if (state.hiddenCols.has(name)) state.hiddenCols.delete(name);
+  else state.hiddenCols.add(name);
+  const el = document.getElementById('sc-' + CSS.escape(name));
+  const ck = document.getElementById('ck-' + CSS.escape(name));
+  if (el) el.classList.toggle('hidden-col', state.hiddenCols.has(name));
+  if (ck) ck.classList.toggle('off', state.hiddenCols.has(name));
+  loadData(true);
+}
+
+function toggleAllCols() {
+  if (state.hiddenCols.size > 0) state.hiddenCols = new Set();
+  else state.hiddenCols = new Set(state.columns.map(c => c.name));
+  renderSchema(state.columns);
+  loadData(true);
+}
+
+// ─── Data loading ─────────────────────────────────────────────────────────────
+function debounceSearch() {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    state.searchVal = document.getElementById('searchInput').value;
+    state.searchCol = document.getElementById('searchColSel').value;
+    state.offset = 0;
+    loadData(true);
+  }, 400);
+}
+
+async function loadData(resetPage = false) {
+  if (!state.currentFile) return;
+  if (resetPage) state.offset = 0;
+  state.limit = parseInt(document.getElementById('limitInput').value) || 100;
+
+  const visibleCols = state.columns.filter(c => !state.hiddenCols.has(c.name)).map(c => c.name);
+  const params = new URLSearchParams({
+    file: state.currentFile,
+    limit: state.limit,
+    offset: state.offset,
+    columns: visibleCols.join(','),
+    search: state.searchVal,
+    search_col: state.searchCol,
+    sort_col: state.sortCol,
+    sort_dir: state.sortDir,
+  });
+
+  const area = document.getElementById('tableArea');
+  area.innerHTML = '<div class="loading-row"><div class="spinner"></div> Querying parquet…</div>';
+
+  try {
+    const res = await fetch('/api/query?' + params);
+    const d = await res.json();
+    if (d.error) { area.innerHTML = `<div class="err-msg">⚠ ${d.error}</div>`; return; }
+    state.totalRows = d.total;
+    renderTable(d, area);
+    renderPagination(d);
+  } catch(e) {
+    area.innerHTML = `<div class="err-msg">⚠ ${e.message}</div>`;
+  }
+}
+
+function renderTable(d, area) {
+  if (!d.data || d.data.length === 0) {
+    area.innerHTML = '<div class="placeholder" style="margin:auto"><div class="icon">🔍</div><p>No rows match your query</p></div>';
+    return;
+  }
+  const table = document.createElement('table');
+  table.className = 'data-table';
+
+  // Header
+  const thead = document.createElement('thead');
+  const hr = document.createElement('tr');
+  // Row number col
+  const th0 = document.createElement('th');
+  th0.textContent = '#';
+  th0.style.color = 'var(--text3)';
+  hr.appendChild(th0);
+
+  d.columns.forEach(col => {
+    const th = document.createElement('th');
+    const isSorted = state.sortCol === col;
+    th.className = isSorted ? (state.sortDir === 'ASC' ? 'sort-asc' : 'sort-desc') : 'sort-none';
+    th.innerHTML = `${col}<span class="sort-icon"></span>`;
+    th.title = `Sort by ${col}`;
+    th.onclick = () => {
+      if (state.sortCol === col) state.sortDir = state.sortDir === 'ASC' ? 'DESC' : 'ASC';
+      else { state.sortCol = col; state.sortDir = 'ASC'; }
+      loadData(false);
+    };
+    hr.appendChild(th);
+  });
+  thead.appendChild(hr);
+  table.appendChild(thead);
+
+  // Body
+  const tbody = document.createElement('tbody');
+  d.data.forEach((row, i) => {
+    const tr = document.createElement('tr');
+    const td0 = document.createElement('td');
+    td0.className = 'row-num-col';
+    td0.textContent = state.offset + i + 1;
+    tr.appendChild(td0);
+    row.forEach((cell, ci) => {
+      const td = document.createElement('td');
+      if (cell === null || cell === undefined) {
+        td.className = 'null-val'; td.textContent = 'null';
+      } else if (typeof cell === 'number') {
+        td.className = 'num-val'; td.textContent = formatCell(cell);
+      } else if (typeof cell === 'boolean') {
+        td.className = cell ? 'bool-val-true' : 'bool-val-false';
+        td.textContent = String(cell);
+      } else {
+        td.textContent = String(cell);
+      }
+      td.title = cell !== null ? String(cell) : 'null';
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  area.innerHTML = '';
+  area.appendChild(table);
+}
+
+function formatCell(n) {
+  if (Number.isInteger(n)) return n.toLocaleString();
+  return n.toLocaleString(undefined, { maximumFractionDigits: 6 });
+}
+
+function renderPagination(d) {
+  const pg = document.getElementById('pagination');
+  const total = d.total, limit = d.limit, offset = d.offset;
+  const lastPage = Math.max(1, Math.ceil(total / limit));
+  const curPage  = Math.floor(offset / limit) + 1;
+
+  pg.style.display = 'flex';
+  document.getElementById('pgFrom').textContent  = fmtNum(offset + 1);
+  document.getElementById('pgTo').textContent    = fmtNum(Math.min(offset + limit, total));
+  document.getElementById('pgTotal').textContent = fmtNum(total);
+  document.getElementById('pgLast').textContent  = fmtNum(lastPage);
+  document.getElementById('pgJump').value = curPage;
+  document.getElementById('pgFirst').disabled = offset === 0;
+  document.getElementById('pgPrev').disabled  = offset === 0;
+  document.getElementById('pgNext').disabled  = offset + limit >= total;
+  document.getElementById('pgEnd').disabled   = offset + limit >= total;
+}
+
+function goPage(dir) {
+  const lastPage = Math.ceil(state.totalRows / state.limit);
+  if (dir === 'first')     state.offset = 0;
+  else if (dir === 'prev') state.offset = Math.max(0, state.offset - state.limit);
+  else if (dir === 'next') state.offset = Math.min((lastPage - 1) * state.limit, state.offset + state.limit);
+  else if (dir === 'last') state.offset = (lastPage - 1) * state.limit;
+  loadData(false);
+}
+
+function jumpPage() {
+  const p = parseInt(document.getElementById('pgJump').value) || 1;
+  const lastPage = Math.ceil(state.totalRows / state.limit);
+  state.offset = (Math.min(Math.max(1, p), lastPage) - 1) * state.limit;
+  loadData(false);
+}
+
+// ─── Stats ────────────────────────────────────────────────────────────────────
+async function loadStats() {
+  if (!state.currentFile) { toast('Select a file first', 'error'); return; }
+  const grid = document.getElementById('statsGrid');
+  grid.innerHTML = '<div class="loading-row" style="grid-column:1/-1"><div class="spinner"></div> Computing statistics…</div>';
+  const res = await fetch('/api/stats?file=' + encodeURIComponent(state.currentFile));
+  const d = await res.json();
+  if (d.error) { grid.innerHTML = `<div class="err-msg">⚠ ${d.error}</div>`; return; }
+  grid.innerHTML = '';
+  const cols = Object.keys(d);
+  if (cols.length === 0) {
+    grid.innerHTML = '<div class="placeholder" style="grid-column:1/-1;margin:auto"><p>No numeric columns found</p></div>';
+    return;
+  }
+  cols.forEach(col => {
+    const s = d[col];
+    const range = (s.max != null && s.min != null) ? (s.max - s.min) : 1;
+    const avgPct = (s.avg != null && s.min != null) ? Math.max(0, Math.min(100, ((s.avg - s.min) / (range || 1)) * 100)) : 0;
+    const card = document.createElement('div');
+    card.className = 'stat-card';
+    card.innerHTML = `
+      <div class="stat-col-name" title="${col}">${col}</div>
+      <div class="stat-bar-bg"><div class="stat-bar" style="width:${avgPct}%"></div></div>
+      <div class="stat-rows">
+        <div class="stat-row"><span class="stat-label">Min</span><span class="stat-value">${fmt(s.min)}</span></div>
+        <div class="stat-row"><span class="stat-label">Max</span><span class="stat-value">${fmt(s.max)}</span></div>
+        <div class="stat-row"><span class="stat-label">Avg</span><span class="stat-value">${fmt(s.avg)}</span></div>
+        <div class="stat-row"><span class="stat-label">Std</span><span class="stat-value">${fmt(s.std)}</span></div>
+        <div class="stat-row"><span class="stat-label">Count</span><span class="stat-value">${fmtNum(s.count)}</span></div>
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+
+// ─── SQL ──────────────────────────────────────────────────────────────────────
+async function runSQL() {
+  const sql = document.getElementById('sqlInput').value.trim();
+  if (!sql) return;
+  const result = document.getElementById('sqlResult');
+  result.innerHTML = '<div class="loading-row"><div class="spinner"></div> Running query…</div>';
+  const params = new URLSearchParams({ sql, file: state.currentFile || '' });
+  try {
+    const res = await fetch('/api/custom_sql?' + params);
+    const d = await res.json();
+    if (d.error) {
+      result.innerHTML = `<div class="sql-error">⚠ ${d.error}</div>`;
+      return;
+    }
+    const mockD = { columns: d.columns, data: d.data, total: d.total, limit: d.total, offset: 0 };
+    const area = document.createElement('div');
+    area.style.cssText = 'overflow:auto;height:100%';
+    renderTable(mockD, area);
+    result.innerHTML = '';
+    result.appendChild(area);
+    if (d.total === 5000) toast('Result capped at 5 000 rows', 'warn');
+    else toast(`${fmtNum(d.total)} rows`, 'success');
+  } catch(e) {
+    result.innerHTML = `<div class="sql-error">⚠ ${e.message}</div>`;
+  }
+}
+
+// ─── Export CSV ───────────────────────────────────────────────────────────────
+async function exportCSV() {
+  if (!state.currentFile) { toast('No file selected', 'error'); return; }
+  const limit = parseInt(document.getElementById('limitInput').value) || 100;
+  const visibleCols = state.columns.filter(c => !state.hiddenCols.has(c.name)).map(c => c.name);
+  const params = new URLSearchParams({
+    file: state.currentFile, limit, offset: state.offset,
+    columns: visibleCols.join(','), search: state.searchVal,
+    search_col: state.searchCol, sort_col: state.sortCol, sort_dir: state.sortDir,
+  });
+  const res = await fetch('/api/query?' + params);
+  const d = await res.json();
+  if (d.error) { toast(d.error, 'error'); return; }
+  const lines = [d.columns.join(',')];
+  d.data.forEach(row => lines.push(row.map(c => JSON.stringify(c ?? '')).join(',')));
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'export.csv';
+  a.click();
+  toast('CSV exported', 'success');
+}
+
+// ─── Download ─────────────────────────────────────────────────────────────────
+let anonMode = true;
+function toggleAnon() {
+  anonMode = !anonMode;
+  document.getElementById('anonToggle').classList.toggle('on', anonMode);
+  document.getElementById('anonLabel').textContent = anonMode
+    ? 'Anonymous access (public bucket)' : 'Authenticated (private bucket)';
+  document.getElementById('credsSection').classList.toggle('visible', !anonMode);
+}
+
+async function startDownload() {
+  const bucket = document.getElementById('dlBucket').value.trim();
+  if (!bucket) { toast('Bucket name required', 'error'); return; }
+
+  const body = {
+    bucket,
+    prefix:    document.getElementById('dlPrefix').value.trim(),
+    local_dir: document.getElementById('dlDir').value.trim() || '.',
+    anonymous: anonMode,
+    aws_access_key_id:     document.getElementById('dlKeyId').value.trim(),
+    aws_secret_access_key: document.getElementById('dlSecret').value.trim(),
+    region:       document.getElementById('dlRegion').value.trim(),
+    endpoint_url: document.getElementById('dlEndpoint').value.trim(),
+  };
+
+  const res = await fetch('/api/download/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const d = await res.json();
+  if (d.error) { toast(d.error, 'error'); return; }
+
+  document.getElementById('dlStartBtn').disabled = true;
+  document.getElementById('dlCancelBtn').style.display = 'flex';
+  document.getElementById('dlSpinner').style.display = 'block';
+  document.getElementById('dlLogSection').style.display = 'block';
+  document.getElementById('dlLog').innerHTML = '';
+  dlLogOffset = 0;
+
+  dlPollInterval = setInterval(pollDownload, 800);
+}
+
+async function pollDownload() {
+  const res = await fetch('/api/download/status');
+  const d = await res.json();
+  const log = document.getElementById('dlLog');
+  const newEntries = d.progress.slice(dlLogOffset);
+  dlLogOffset = d.progress.length;
+  newEntries.forEach(line => {
+    const div = document.createElement('div');
+    if (line.startsWith('✓')) div.className = 'ok';
+    else if (line.startsWith('✗')) div.className = 'err';
+    else if (line.startsWith('⬇')) div.className = 'dl';
+    else if (line.startsWith('⚠')) div.className = 'warn';
+    div.textContent = line;
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  });
+  if (d.done) {
+    clearInterval(dlPollInterval);
+    document.getElementById('dlStartBtn').disabled = false;
+    document.getElementById('dlCancelBtn').style.display = 'none';
+    document.getElementById('dlSpinner').style.display = 'none';
+    if (!d.error) toast('Download complete!', 'success');
+    else toast(d.error, 'error');
+    // Refresh current directory listing so new files appear
+    if (state.currentPath) browse(state.currentPath);
+  }
+}
+
+async function cancelDownload() {
+  await fetch('/api/download/cancel');
+}
+
+function clearLog() {
+  document.getElementById('dlLog').innerHTML = '';
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function fmtNum(n) {
+  return (n ?? 0).toLocaleString();
+}
+function fmt(v) {
+  if (v === null || v === undefined) return '—';
+  if (typeof v === 'number') {
+    if (Math.abs(v) >= 1e6) return v.toExponential(3);
+    return v.toLocaleString(undefined, { maximumFractionDigits: 4 });
+  }
+  return String(v);
+}
+
+function toast(msg, type = 'success') {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  const icon = type === 'success' ? '✓' : type === 'error' ? '✕' : '⚠';
+  t.innerHTML = `<span>${icon}</span> ${msg}`;
+  c.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .3s'; setTimeout(() => t.remove(), 300); }, 3000);
+}
+</script>
+</body>
+</html>

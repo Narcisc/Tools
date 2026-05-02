@@ -13,8 +13,9 @@ Each tool is self-contained in its own folder:
 ```
 tools/
 │
-├── md-to-pdf/        # Convert Markdown files to PDF
-├── future-tool/      # Placeholder
+├── md-to-pdf/         # Convert Markdown files to PDF
+├── parquet-explorer/  # Browse huge Parquet files in the browser
+├── future-tool/       # Placeholder
 └── ...
 ```
 
@@ -35,6 +36,24 @@ Convert Markdown files into high-quality PDF using a Chromium-based renderer.
 
 📁 Location: `md-to-pdf/`
 ▶️ See tool-specific README for usage
+
+---
+
+### 🦆 Parquet Explorer (Python)
+
+An explorer to **browse huge Parquet files** without loading them into memory, powered by DuckDB. Ships with both a **web UI** (Flask) and a **desktop UI** (Tkinter).
+
+**Features:**
+
+* Schema inspection and paginated data viewer
+* Search, sort, filter by column
+* Numeric column statistics (web)
+* Custom read-only SQL queries (web)
+* Built-in S3 downloader (web)
+* Tkinter desktop fallback for offline / no-port use
+
+📁 Location: `parquet-explorer/`
+▶️ See tool-specific README for usage (a large sample file is available at [agentsfordata.com/parquet/sample](https://www.agentsfordata.com/parquet/sample))
 
 ---
 
